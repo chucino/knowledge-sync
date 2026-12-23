@@ -573,3 +573,55 @@ def test_scraper_sends_explicit_created_at_desc_sort_params() -> None:
     _, kwargs = mock_session.get.call_args
     assert kwargs["params"]["sort_by"] == "created_at"
     assert kwargs["params"]["sort_order"] == "desc"
+
+
+def test_sync_fails_fast_when_runtime_directory_is_not_writable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_client = _InMemoryGeminiClient()
+    uploader = _build_uploader(fake_client)
+    fetch_called = False
+
+    def should_not_be_called(**_: object) -> list[Article]:
+        nonlocal fetch_called
+        fetch_called = True
+        return []
+
+    def deny_mkdir(self: Path, *args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "mkdir", deny_mkdir)
+
+    with pytest.raises(StateError, match="Runtime directory is not writable"):
+        run_sync(
+            uploader=uploader,
+            articles_dir=tmp_path / "articles",
+            state_path=tmp_path / "upload_manifest.json",
+            dry_run=False,
+            fetch_fn=should_not_be_called,
+        )
+    assert fetch_called is False
+
+
+def test_dry_run_skips_write_permission_probe(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_client = _InMemoryGeminiClient()
+    uploader = _build_uploader(fake_client)
+
+    def deny_mkdir(self: Path, *args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied", str(self))
+
+    monkeypatch.setattr(Path, "mkdir", deny_mkdir)
+
+    summary = run_sync(
+        uploader=uploader,
+        articles_dir=tmp_path / "articles",
+        state_path=tmp_path / "upload_manifest.json",
+        dry_run=True,
+        fetch_fn=lambda **_: [],
+    )
+    assert summary.dry_run is True
+    assert summary.failed == 0

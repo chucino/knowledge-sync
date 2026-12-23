@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import logging
+import os
 from pathlib import Path
 import time
 from typing import Any, Callable, Sequence
@@ -18,7 +19,7 @@ from src.scraper import (
     Article,
     fetch_articles,
 )
-from src.state import ArticleState, load_state, save_state
+from src.state import ArticleState, StateError, load_state, save_state
 from src.uploader import (
     DEFAULT_INTER_UPLOAD_DELAY_SECONDS,
     GeminiUploader,
@@ -63,6 +64,22 @@ def _normalize_doc_state(doc: Any) -> str:
 
 def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _verify_writable_directories(articles_dir: Path, state_path: Path) -> None:
+    """Fail fast if articles_dir or state_path parent directory is not writable."""
+    dirs_to_check = list(dict.fromkeys([state_path.parent, articles_dir]))
+    pid = os.getpid()
+    for target_dir in dirs_to_check:
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            probe = target_dir / f".write_probe_{pid}"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+        except OSError as exc:
+            raise StateError(
+                f"Runtime directory is not writable ({target_dir}): {exc}"
+            ) from exc
 
 
 def _extract_remote_article_ids(remote_docs: list[Any]) -> set[int]:
@@ -145,6 +162,10 @@ def run_sync(
 
     # 1. Load and validate persistent state (raises StateError if corrupted).
     state = load_state(state_path)
+
+    # Fail fast before making network calls if runtime directories are not writable.
+    if not dry_run:
+        _verify_writable_directories(articles_dir, state_path)
 
     # 2. Verify remote File Search Store accessibility and list existing documents.
     uploader.verify_store()
