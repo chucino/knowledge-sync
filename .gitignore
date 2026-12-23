@@ -15,7 +15,16 @@ __pycache__/
 # Reference documents (do not commit take-home test PDF)
 references/
 
-# Runtime artifacts & local state
+# Local runtime state & manifests
+upload_manifest.json
+state.json
+
+# Local agent workflow, task logs & backups
+.agent/
+tasks/
+backup/
+
+# Runtime artifacts & test cache
 *.log
 .pytest_cache/
 .coverage
