@@ -1,0 +1,50 @@
+================================================================================
+KNOWLEDGE SYNC - RAILWAY CLOUD EXECUTION EVIDENCE (SANITIZED)
+================================================================================
+
+Deployment Target : Railway (Trial Plan, Docker-based single-run Cron Service)
+Repository        : https://github.com/chucino/knowledge-sync (branch: main)
+Verified Commit   : a2b6ab7 (fix: resolve Railway persistent volume permissions)
+Persistent Volume : Mounted at /data (STATE_PATH=/data/upload_manifest.json,
+                    ARTICLES_DIR=/data/articles)
+Runtime User      : Entrypoint initializes /data permissions then drops to
+                    non-root appuser (UID/GID 1000) via setpriv
+Cron Schedule     : 0 19 * * * (Daily at 19:00 UTC / 02:00 GMT+7)
+Sanitization Note : Host bind-mount paths and any secrets are omitted.
+
+--------------------------------------------------------------------------------
+MANUAL EXECUTION VERIFICATION (COMPLETED - 3/3 RUNS SUCCEEDED)
+--------------------------------------------------------------------------------
+
+=== Run 1 - Empty Volume Bootstrap & Recovery ===
+Trigger: Manual ("Run now" on Railway Dashboard) | Status: COMPLETED (exit code 0)
+
+2026-12-23 18:05:20,510 [INFO] src.sync: Starting synchronization run_id=sync-20261223T180520Z-082656 (dry_run=False, store=fileSearchStores/knowledgesyncdev-xr6u6jq9d5fb, state_path=/data/upload_manifest.json)
+2026-12-23 18:05:22,410 [INFO] src.scraper: Fetching articles page 1: https://support.optisigns.com/api/v2/help_center/en-us/articles.json
+2026-12-23 18:05:22,857 [INFO] src.scraper: Fetching articles page 2: https://support.optisigns.com/api/v2/help_center/en-us/articles.json?page=2&per_page=20&sort_by=created_at&sort_order=desc
+2026-12-23 18:05:23,291 [INFO] src.scraper: Fetching articles page 3: https://support.optisigns.com/api/v2/help_center/en-us/articles.json?page=3&per_page=20&sort_by=created_at&sort_order=desc
+2026-12-23 18:05:24,987 [INFO] src.scraper: Scraping finished: fetched 50 unique articles across 3 paginated page(s).
+[... 50 RECOVERED entries (cleaned_stale=0, no re-upload needed) ...]
+2026-12-23 18:05:27,613 [INFO] src.sync: Sync summary | run_id=sync-20261223T180520Z-082656 | dry_run=False | started_at=2026-12-23T18:05:20Z | finished_at=2026-12-23T18:05:27Z | duration_seconds=7.10 | fetched_articles=50 | added=0 | updated=0 | skipped=0 | recovered=50 | failed=0 | uploaded_files=0 | estimated_chunks=341 | actual_chunk_count=unavailable
+
+=== Run 2 - Persistent Volume & Idempotency Check #1 ===
+Trigger: Manual ("Run now" on Railway Dashboard) | Status: COMPLETED (exit code 0)
+
+2026-12-23 18:10:37,844 [INFO] src.sync: Starting synchronization run_id=sync-20261223T181037Z-b82a54 (dry_run=False, store=fileSearchStores/knowledgesyncdev-xr6u6jq9d5fb, state_path=/data/upload_manifest.json)
+2026-12-23 18:10:41,813 [INFO] src.scraper: Scraping finished: fetched 50 unique articles across 3 paginated page(s).
+2026-12-23 18:10:43,140 [INFO] src.sync: Sync summary | run_id=sync-20261223T181037Z-b82a54 | dry_run=False | started_at=2026-12-23T18:10:37Z | finished_at=2026-12-23T18:10:43Z | duration_seconds=5.30 | fetched_articles=50 | added=0 | updated=0 | skipped=50 | recovered=0 | failed=0 | uploaded_files=0 | estimated_chunks=341 | actual_chunk_count=unavailable
+
+=== Run 3 - Persistent Volume & Idempotency Check #2 ===
+Trigger: Manual ("Run now" on Railway Dashboard) | Status: COMPLETED (exit code 0)
+
+2026-12-23 18:10:48,172 [INFO] src.sync: Starting synchronization run_id=sync-20261223T181048Z-6c2e09 (dry_run=False, store=fileSearchStores/knowledgesyncdev-xr6u6jq9d5fb, state_path=/data/upload_manifest.json)
+2026-12-23 18:10:51,507 [INFO] src.scraper: Scraping finished: fetched 50 unique articles across 3 paginated page(s).
+2026-12-23 18:10:52,782 [INFO] src.sync: Sync summary | run_id=sync-20261223T181048Z-6c2e09 | dry_run=False | started_at=2026-12-23T18:10:48Z | finished_at=2026-12-23T18:10:52Z | duration_seconds=4.61 | fetched_articles=50 | added=0 | updated=0 | skipped=50 | recovered=0 | failed=0 | uploaded_files=0 | estimated_chunks=341 | actual_chunk_count=unavailable
+
+--------------------------------------------------------------------------------
+SCHEDULED CRON EXECUTION VERIFICATION (PENDING)
+--------------------------------------------------------------------------------
+Schedule : 0 19 * * * (19:00 UTC / 02:00 GMT+7)
+Status   : PENDING - Awaiting first unattended scheduled execution log from
+           Railway at 19:00 UTC (02:00 GMT+7).
+================================================================================
