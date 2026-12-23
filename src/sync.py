@@ -65,6 +65,28 @@ def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _extract_remote_article_ids(remote_docs: list[Any]) -> set[int]:
+    """Extract valid numeric article_id values from remote document custom_metadata."""
+    ids: set[int] = set()
+    for doc in remote_docs:
+        raw_aid = get_document_metadata_value(doc, "article_id")
+        if raw_aid is None:
+            logger.warning(
+                "Remote document %s is missing 'article_id' custom_metadata; skipping during bootstrap discovery.",
+                getattr(doc, "name", "unknown"),
+            )
+            continue
+        if not raw_aid.isdigit():
+            logger.warning(
+                "Remote document %s has non-numeric 'article_id' metadata (%r); skipping during bootstrap discovery.",
+                getattr(doc, "name", "unknown"),
+                raw_aid,
+            )
+            continue
+        ids.add(int(raw_aid))
+    return ids
+
+
 def _partition_remote_docs(
     *,
     article_id: int,
@@ -123,11 +145,15 @@ def run_sync(
 
     # 1. Load and validate persistent state (raises StateError if corrupted).
     state = load_state(state_path)
-    tracked_ids = tuple(sorted(state.keys()))
 
     # 2. Verify remote File Search Store accessibility and list existing documents.
     uploader.verify_store()
     remote_docs = uploader.list_documents()
+
+    # Merge local state IDs with remote document article_ids so an empty volume
+    # can bootstrap all previously synced articles (including those beyond page limit).
+    remote_article_ids = _extract_remote_article_ids(remote_docs)
+    tracked_ids = tuple(sorted(set(state.keys()) | remote_article_ids))
 
     # 3. Fetch latest articles + pinned required IDs + all previously tracked IDs.
     articles = fetch_fn(

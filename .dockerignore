@@ -9,7 +9,7 @@ __pycache__/
 references/
 upload_manifest.json
 state.json
-docker-data/
+docker-data*/
 .agent/
 tasks/
 backup/

@@ -18,7 +18,7 @@ references/
 # Local runtime state & manifests
 upload_manifest.json
 state.json
-docker-data/
+docker-data*/
 
 # Local agent workflow, task logs & backups
 .agent/

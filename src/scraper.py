@@ -241,6 +241,12 @@ def fetch_articles(
 ) -> list[Article]:
     """Fetch public Help Center articles with pagination, deduplication, and pinned IDs.
 
+    Discovery explicitly requests newest articles first (sort_by=created_at,
+    sort_order=desc) up to `limit`, then fetches any missing `required_article_ids`
+    and `tracked_article_ids` individually. Limitation: if more than `limit` brand-new
+    articles are published between consecutive runs, newly published articles beyond
+    `limit` will not be discovered in a single pass.
+
     Args:
         base_url: Base Zendesk Help Center API URL for the target locale.
         limit: Target number of articles to collect via pagination.
@@ -267,7 +273,12 @@ def fetch_articles(
     articles: list[Article] = []
     seen_ids: set[int] = set()
     next_url: str | None = f"{base_url.rstrip('/')}/articles.json"
-    params: dict[str, Any] | None = {"per_page": per_page, "page": 1}
+    params: dict[str, Any] | None = {
+        "per_page": per_page,
+        "page": 1,
+        "sort_by": "created_at",
+        "sort_order": "desc",
+    }
     pages_fetched = 0
 
     try:

@@ -474,3 +474,102 @@ def test_main_returns_nonzero_when_tracked_articles_are_missing(
     )
 
     assert main_module.main([]) == 1
+
+
+def test_empty_volume_bootstrap_recovers_all_remote_articles_including_beyond_limit_and_handles_bad_metadata(
+    tmp_path: Path,
+) -> None:
+    # 2 articles in latest page + 1 older article beyond the 45-article pagination window.
+    art_latest_1 = _make_article(201, title="Latest One", body="<p>Latest 1</p>")
+    art_latest_2 = _make_article(202, title="Latest Two", body="<p>Latest 2</p>")
+    art_older = _make_article(100, title="Older Tracked Article", body="<p>Older content</p>")
+
+    remote_docs = [
+        _make_remote_doc(
+            name="fileSearchStores/test-store/documents/d201",
+            display_name=generate_filename(art_latest_1),
+            article_id=201,
+            content_hash=_article_hash(art_latest_1),
+        ),
+        _make_remote_doc(
+            name="fileSearchStores/test-store/documents/d202",
+            display_name=generate_filename(art_latest_2),
+            article_id=202,
+            content_hash=_article_hash(art_latest_2),
+        ),
+        _make_remote_doc(
+            name="fileSearchStores/test-store/documents/d100",
+            display_name=generate_filename(art_older),
+            article_id=100,
+            content_hash=_article_hash(art_older),
+        ),
+        # Remote doc with invalid/missing metadata should be skipped gracefully, not crash.
+        SimpleNamespace(
+            name="fileSearchStores/test-store/documents/bad-meta",
+            display_name="bad.md",
+            state="STATE_ACTIVE",
+            size_bytes=50,
+            custom_metadata=[{"key": "article_id", "string_value": "not-a-number"}],
+        ),
+    ]
+
+    fake_client = _InMemoryGeminiClient(initial_docs=remote_docs)
+    uploader = _build_uploader(fake_client)
+    empty_articles_dir = tmp_path / "empty_vol" / "articles"
+    empty_state_path = tmp_path / "empty_vol" / "upload_manifest.json"
+
+    captured_tracked: list[tuple[int, ...]] = []
+
+    def fake_fetch(**kwargs: object) -> list[Article]:
+        tracked = tuple(kwargs.get("tracked_article_ids", ()))  # type: ignore[arg-type]
+        captured_tracked.append(tracked)
+        results = [art_latest_1, art_latest_2]
+        if 100 in tracked:
+            results.append(art_older)
+        return results
+
+    summary = run_sync(
+        uploader=uploader,
+        articles_dir=empty_articles_dir,
+        state_path=empty_state_path,
+        inter_upload_delay=0.0,
+        fetch_fn=fake_fetch,
+    )
+
+    assert captured_tracked == [(100, 201, 202)]
+    assert (summary.added, summary.updated, summary.skipped, summary.recovered, summary.failed) == (
+        0, 0, 0, 3, 0
+    )
+    assert summary.uploaded_files == 0
+    assert fake_client.upload_calls == 0
+    assert fake_client.delete_calls == []
+    assert sorted(load_state(empty_state_path).keys()) == [100, 201, 202]
+    assert len(list(empty_articles_dir.glob("*.md"))) == 3
+
+
+def test_scraper_sends_explicit_created_at_desc_sort_params() -> None:
+    from src.scraper import fetch_articles
+
+    mock_session = MagicMock()
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {
+        "articles": [
+            {
+                "id": 360051014713,
+                "title": "How to Use YouTube with OptiSigns",
+                "html_url": "https://support.optisigns.com/hc/en-us/articles/360051014713",
+                "body": "<p>Content</p>",
+                "updated_at": "2026-11-25T18:07:32Z",
+                "draft": False,
+            }
+        ],
+        "next_page": None,
+    }
+    mock_session.get.return_value = mock_resp
+
+    articles = fetch_articles(limit=5, per_page=5, session=mock_session)
+    assert len(articles) == 1
+    _, kwargs = mock_session.get.call_args
+    assert kwargs["params"]["sort_by"] == "created_at"
+    assert kwargs["params"]["sort_order"] == "desc"
