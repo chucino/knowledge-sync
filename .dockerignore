@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+references/
+tests/
+docs/
+articles/
+.pytest_cache/
+*.log
+README.md

@@ -1,0 +1,25 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.sample
+
+# Reference documents (do not commit take-home test PDF)
+references/
+
+# Runtime artifacts & local state
+*.log
+.pytest_cache/
+.coverage
+
+# OS files
+.DS_Store
+Thumbs.db
