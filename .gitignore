@@ -12,7 +12,7 @@ __pycache__/
 .env.*
 !.env.sample
 
-# Reference documents (do not commit take-home test PDF)
+# Reference documents
 references/
 
 # Local runtime state & manifests
@@ -20,7 +20,7 @@ upload_manifest.json
 state.json
 docker-data*/
 
-# Local agent workflow, task logs & backups
+# Local task logs & backups
 .agent/
 tasks/
 backup/

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="local-token" content="__LOCAL_TOKEN__">
+  <title>Knowledge Sync Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">K</div><div><strong>Knowledge Sync</strong><small>Studio workspace</small></div></div>
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Workspace">
+      <button class="nav-item active" data-view="chat"><span class="nav-icon">▤</span> OptiBot chat</button>
+      <button class="nav-item" data-view="pipeline"><span class="nav-icon">⇄</span> Sync pipeline</button>
+    </nav>
+    <div class="side-bottom"><span class="side-caption">INTEGRATION</span><div class="integration"><span class="dot"></span><span id="config-status">Checking configuration</span></div><small>Gemini File Search</small></div>
+  </aside>
+  <main>
+    <header class="topbar"><span>Workspace <b>/</b> <strong id="crumb">OptiBot chat</strong></span><span class="local-pill"><span class="dot"></span> Local studio</span></header>
+    <section id="chat-view" class="view">
+      <div class="page-heading"><div class="eyebrow">SUPPORT ASSISTANT</div><h1>OptiBot chat</h1><p>Ask questions grounded in your synced Help Center articles.</p></div>
+      <div class="chat-panel">
+        <div class="panel-header"><div class="bot-mark">O</div><div><strong>OptiBot</strong><small>Document-grounded answers</small></div><button id="clear-chat" class="quiet">Clear chat</button></div>
+        <div id="messages" class="messages" aria-live="polite">
+          <div id="welcome" class="welcome"><div class="welcome-mark">✦</div><h2>How can I help?</h2><p>Explore the knowledge base with a question.</p>
+            <div class="suggestions">
+              <button class="suggestion" data-question="How do I add a YouTube video?"><span>01 / QUICK DEMO</span><strong>How do I add a YouTube video?</strong><b>↗</b></button>
+              <button class="suggestion" data-question="How do I use the Designer?"><span>02 / PRODUCT HELP</span><strong>How do I use the Designer?</strong><b>↗</b></button>
+            </div>
+          </div>
+        </div>
+        <form id="chat-form" class="composer"><label class="sr-only" for="question">Your question</label><input id="question" maxlength="2000" autocomplete="off" placeholder="Ask a support question…"><button id="send" type="submit">Send <span>↑</span></button></form>
+        <div class="composer-note">Answers use Gemini File Search · Verify details in the linked articles</div>
+      </div>
+    </section>
+    <section id="pipeline-view" class="view" hidden>
+      <div class="page-heading"><div class="eyebrow">KNOWLEDGE OPERATIONS</div><h1>Sync pipeline</h1><p>Inspect or run the same synchronization job used by the daily container.</p></div>
+      <div class="flow"><div><span>01</span><strong>Zendesk</strong><small>Fetch articles</small></div><b>→</b><div><span>02</span><strong>Markdown</strong><small>Clean and hash</small></div><b>→</b><div><span>03</span><strong>Gemini</strong><small>Index changes</small></div></div>
+      <div class="job-panel"><div class="job-head"><div><h2>Job controls</h2><p>Dry-run inspects changes without modifying the store.</p></div><span id="job-state" class="state">Idle</span></div>
+        <div class="actions"><button id="dry-run" class="primary">Run dry-run</button><button id="live-run" class="secondary">Run live sync</button></div>
+        <div class="log-title">JOB OUTPUT</div><pre id="job-log">No job has run in this session.</pre>
+      </div>
+    </section>
+  </main>
+  <dialog id="confirm-dialog"><h2>Run live sync?</h2><p>This may upload changed articles and replace older documents in your Gemini store.</p><div class="actions"><button id="cancel-live" class="secondary">Cancel</button><button id="confirm-live" class="primary">Run sync</button></div></dialog>
+</body>
+</html>

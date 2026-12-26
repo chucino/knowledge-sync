@@ -14,7 +14,6 @@ from src.scraper import Article
 
 logger = logging.getLogger(__name__)
 
-# Tags that never carry article documentation content.
 UNWANTED_TAGS = frozenset(
     {
         "script",
@@ -34,7 +33,6 @@ UNWANTED_TAGS = frozenset(
     }
 )
 
-# Explicit class/id tokens identifying ads, navigation, or tracking chrome.
 UNWANTED_ATTR_TOKENS = frozenset(
     {
         "ad",
@@ -126,22 +124,18 @@ def clean_html(html: str) -> str:
 
     soup = BeautifulSoup(html, "html.parser")
 
-    # 1. Remove HTML comments.
     for comment in soup.find_all(string=lambda s: isinstance(s, Comment)):
         comment.extract()
 
-    # 2. Remove clearly non-content tags.
     for tag in soup.find_all(UNWANTED_TAGS):
         tag.decompose()
 
-    # 3. Remove elements explicitly marked as ads/navigation/tracking.
     for tag in list(soup.find_all(True)):
         if tag.parent is None:
             continue
         if _has_unwanted_marker(tag):
             tag.decompose()
 
-    # 4. Preserve useful embedded video/content iframes as links; drop tracker iframes.
     for iframe in list(soup.find_all("iframe")):
         src = (iframe.get("src") or "").strip()
         lower_src = src.lower()
@@ -155,12 +149,10 @@ def clean_html(html: str) -> str:
         p_tag.append(a_tag)
         iframe.replace_with(p_tag)
 
-    # 5. Drop empty/tracking images while keeping meaningful screenshots/diagrams.
     for img in list(soup.find_all("img")):
         if _is_tracking_pixel(img):
             img.decompose()
 
-    # 6. Remove empty wrapper tags that hold no text and no meaningful child elements.
     for tag in reversed(list(soup.find_all(EMPTY_REMOVABLE_TAGS))):
         if tag.parent is None:
             continue
@@ -285,7 +277,6 @@ def save_article(article: Article, output_dir: Path) -> Path:
     with target_path.open("w", encoding="utf-8", newline="\n") as fh:
         fh.write(markdown_content)
 
-    # Remove any stale file for the same Article ID only after the new file is written.
     prefix = f"{article.id}-"
     for existing in resolved_dir.glob(f"{prefix}*.md"):
         if existing.resolve() != target_path:

@@ -14,6 +14,7 @@ import uuid
 
 from src.converter import article_to_markdown, generate_filename, save_article
 from src.scraper import (
+    DEFAULT_ARTICLE_LIMIT,
     DEFAULT_BASE_URL,
     DEFAULT_REQUIRED_ARTICLE_IDS,
     Article,
@@ -135,7 +136,7 @@ def run_sync(
     articles_dir: Path,
     state_path: Path,
     base_url: str = DEFAULT_BASE_URL,
-    limit: int = 45,
+    limit: int = DEFAULT_ARTICLE_LIMIT,
     per_page: int = 20,
     required_article_ids: Sequence[int] = DEFAULT_REQUIRED_ARTICLE_IDS,
     dry_run: bool = False,
@@ -160,23 +161,17 @@ def run_sync(
         state_path,
     )
 
-    # 1. Load and validate persistent state (raises StateError if corrupted).
     state = load_state(state_path)
 
-    # Fail fast before making network calls if runtime directories are not writable.
     if not dry_run:
         _verify_writable_directories(articles_dir, state_path)
 
-    # 2. Verify remote File Search Store accessibility and list existing documents.
     uploader.verify_store()
     remote_docs = uploader.list_documents()
 
-    # Merge local state IDs with remote document article_ids so an empty volume
-    # can bootstrap all previously synced articles (including those beyond page limit).
     remote_article_ids = _extract_remote_article_ids(remote_docs)
     tracked_ids = tuple(sorted(set(state.keys()) | remote_article_ids))
 
-    # 3. Fetch latest articles + pinned required IDs + all previously tracked IDs.
     articles = fetch_fn(
         base_url=base_url,
         limit=limit,
@@ -225,7 +220,6 @@ def run_sync(
             matching_docs=matching_remotes,
         )
 
-        # Case A: Remote already has a verified STATE_ACTIVE document with matching hash.
         if verified_remote is not None:
             remote_name = getattr(verified_remote, "name", "")
             remote_size = int(getattr(verified_remote, "size_bytes", 0) or len(markdown_content.encode("utf-8")))
@@ -250,7 +244,6 @@ def run_sync(
                     continue
 
                 try:
-                    # Only delete stale docs because verified_remote is confirmed STATE_ACTIVE + hash-matched.
                     for stale in stale_remotes:
                         stale_name = getattr(stale, "name", "")
                         if stale_name and stale_name != remote_name:
@@ -285,8 +278,6 @@ def run_sync(
                     logger.error("Recovery failed for article_id=%d: %s", article.id, exc)
                 continue
 
-            # Clean skip: hash matches, remote is active, no stale docs.
-            # Refresh missing/changed non-content metadata (article_url, updated_at, filename) without re-uploading.
             metadata_changed = (
                 state_entry.article_url != article.html_url
                 or state_entry.updated_at != article.updated_at
@@ -316,13 +307,11 @@ def run_sync(
             total_estimated_chunks += est_chunks
             continue
 
-        # Case B: No verified active remote document with matching hash -> upload needed.
         if state_entry is None:
             action = "ADDED"
         elif state_entry.content_hash != local_hash:
             action = "UPDATED"
         else:
-            # Local content hash matches state, but remote document is missing or failed.
             action = "RECOVERED"
 
         if dry_run:
@@ -361,7 +350,6 @@ def run_sync(
             logger.error("%s failed for article_id=%d: %s", action, article.id, exc)
             continue
 
-        # Only persist state AFTER remote document is confirmed STATE_ACTIVE.
         state[article.id] = ArticleState(
             article_id=article.id,
             article_url=article.html_url,

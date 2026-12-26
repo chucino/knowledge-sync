@@ -10,7 +10,7 @@ import sys
 
 from dotenv import load_dotenv
 
-from src.scraper import DEFAULT_BASE_URL, DEFAULT_REQUIRED_ARTICLE_IDS, ScraperError
+from src.scraper import DEFAULT_ARTICLE_LIMIT, DEFAULT_BASE_URL, DEFAULT_REQUIRED_ARTICLE_IDS, ScraperError
 from src.state import DEFAULT_STATE_PATH, StateError
 from src.sync import run_sync
 from src.uploader import (
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         api_key = os.getenv("GEMINI_API_KEY", "").strip()
         store_name = os.getenv("FILE_SEARCH_STORE_NAME", "").strip()
         base_url = os.getenv("HELP_CENTER_BASE_URL", DEFAULT_BASE_URL).strip()
-        limit = int(os.getenv("ARTICLE_LIMIT", "45"))
+        limit = int(os.getenv("ARTICLE_LIMIT", str(DEFAULT_ARTICLE_LIMIT)))
         per_page = int(os.getenv("ARTICLES_PER_PAGE", "20"))
         required_ids = _parse_int_list(
             os.getenv("REQUIRED_ARTICLE_IDS"),

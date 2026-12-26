@@ -356,9 +356,12 @@ class GeminiUploader:
         for doc in docs:
             doc_article_id = get_document_metadata_value(doc, "article_id")
             doc_display = getattr(doc, "display_name", "") or ""
-            if article_id is not None and doc_article_id == str(article_id):
-                matches.append(doc)
-            elif doc_display == filename:
+            # A filename must never override an explicitly different owner.
+            if article_id is not None and doc_article_id is not None:
+                if doc_article_id == str(article_id):
+                    matches.append(doc)
+                continue
+            if doc_display == filename:
                 matches.append(doc)
             elif id_prefix and doc_display.startswith(id_prefix):
                 matches.append(doc)
@@ -523,8 +526,6 @@ class GeminiUploader:
             ],
         }
 
-        # Safe retry loop: before retrying after a transient error, check if a document
-        # with the exact article_id + content_hash already exists on the server.
         operation = None
         last_exc: Exception | None = None
         recovered_doc_name: str | None = None
@@ -596,7 +597,6 @@ class GeminiUploader:
                     f"Upload completed for {file_path.name} but remote document name could not be determined."
                 )
 
-        # Confirm STATE_ACTIVE BEFORE deleting any stale document.
         verified_doc = self._wait_for_document_active(remote_doc_name, file_path.name)
         verified_size = int(getattr(verified_doc, "size_bytes", local_size) or local_size)
 

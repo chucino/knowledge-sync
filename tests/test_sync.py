@@ -135,7 +135,6 @@ def test_sync_new_article_then_rerun_skips_without_duplicates(tmp_path: Path) ->
     articles_dir = tmp_path / "articles"
     state_path = tmp_path / "upload_manifest.json"
 
-    # Run 1: new article is ADDED
     s1 = run_sync(
         uploader=uploader,
         articles_dir=articles_dir,
@@ -149,7 +148,6 @@ def test_sync_new_article_then_rerun_skips_without_duplicates(tmp_path: Path) ->
     assert len(fake_client.docs) == 1
     assert 101 in load_state(state_path)
 
-    # Run 2: unchanged article is SKIPPED, zero uploads
     s2 = run_sync(
         uploader=uploader,
         articles_dir=articles_dir,
@@ -239,7 +237,6 @@ def test_missing_remote_document_is_recovered_by_reuploading(tmp_path: Path) -> 
         inter_upload_delay=0.0,
         fetch_fn=lambda **_: [article],
     )
-    # Simulate remote document disappearing from store
     fake_client.docs.clear()
 
     s2 = run_sync(
@@ -307,7 +304,6 @@ def test_interrupted_after_new_upload_before_cleanup_recovers_without_reupload(t
     uploader = _build_uploader(fake_client)
     articles_dir = tmp_path / "articles"
     state_path = tmp_path / "upload_manifest.json"
-    # Manifest still points to old_doc (crash happened before cleanup & manifest save)
     save_state(
         state_path,
         {
@@ -350,7 +346,7 @@ def test_interrupted_before_manifest_save_recovers_from_remote_without_reupload(
     fake_client = _InMemoryGeminiClient(initial_docs=[remote_doc])
     uploader = _build_uploader(fake_client)
     articles_dir = tmp_path / "articles"
-    state_path = tmp_path / "upload_manifest.json"  # Missing manifest!
+    state_path = tmp_path / "upload_manifest.json"
 
     summary = run_sync(
         uploader=uploader,
@@ -380,8 +376,6 @@ def test_corrupted_manifest_aborts_sync(tmp_path: Path) -> None:
 
 
 def test_inaccessible_tracked_article_does_not_delete_remote_doc(tmp_path: Path) -> None:
-    # Article 101 is tracked in manifest and active on remote,
-    # but Zendesk did not return it (simulating 401/403/404).
     article = _make_article(101)
     fname = generate_filename(article)
     remote_doc = _make_remote_doc(
@@ -413,7 +407,7 @@ def test_inaccessible_tracked_article_does_not_delete_remote_doc(tmp_path: Path)
         uploader=uploader,
         articles_dir=tmp_path / "articles",
         state_path=state_path,
-        fetch_fn=lambda **_: [],  # 401/403/404 omitted from results
+        fetch_fn=lambda **_: [],
     )
     assert summary.missing_tracked_articles == 1
     assert fake_client.delete_calls == []
@@ -479,7 +473,6 @@ def test_main_returns_nonzero_when_tracked_articles_are_missing(
 def test_empty_volume_bootstrap_recovers_all_remote_articles_including_beyond_limit_and_handles_bad_metadata(
     tmp_path: Path,
 ) -> None:
-    # 2 articles in latest page + 1 older article beyond the 45-article pagination window.
     art_latest_1 = _make_article(201, title="Latest One", body="<p>Latest 1</p>")
     art_latest_2 = _make_article(202, title="Latest Two", body="<p>Latest 2</p>")
     art_older = _make_article(100, title="Older Tracked Article", body="<p>Older content</p>")
@@ -503,7 +496,6 @@ def test_empty_volume_bootstrap_recovers_all_remote_articles_including_beyond_li
             article_id=100,
             content_hash=_article_hash(art_older),
         ),
-        # Remote doc with invalid/missing metadata should be skipped gracefully, not crash.
         SimpleNamespace(
             name="fileSearchStores/test-store/documents/bad-meta",
             display_name="bad.md",

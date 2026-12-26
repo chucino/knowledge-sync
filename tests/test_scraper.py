@@ -100,7 +100,31 @@ def test_fetch_articles_handles_multi_page_pagination_and_stops_at_limit() -> No
     )
 
     assert [a.id for a in articles] == [1, 2, 3]
-    assert session.get.call_count == 2  # Stopped immediately upon reaching limit=3
+    assert session.get.call_count == 2
+
+
+def test_discovery_continues_past_limit_until_a_tracked_article() -> None:
+    session = MagicMock()
+    session.get.side_effect = [
+        _mock_response(payload={"articles": [_raw_article(5), _raw_article(4)], "next_page": "page-2"}),
+        _mock_response(payload={"articles": [_raw_article(3), _raw_article(2)], "next_page": "page-3"}),
+        _mock_response(payload={"articles": [_raw_article(1)], "next_page": None}),
+    ]
+    articles = fetch_articles(
+        limit=2, per_page=2, required_article_ids=(), tracked_article_ids=iter([2]), session=session
+    )
+    assert [article.id for article in articles] == [5, 4, 3, 2]
+    assert session.get.call_count == 2
+
+
+def test_repeated_pagination_url_fails_instead_of_looping() -> None:
+    session = MagicMock()
+    session.get.side_effect = [
+        _mock_response(payload={"articles": [_raw_article(1)], "next_page": "page-2"}),
+        _mock_response(payload={"articles": [_raw_article(1)], "next_page": "page-2"}),
+    ]
+    with pytest.raises(ScraperError, match="repeated page"):
+        fetch_articles(limit=5, required_article_ids=(), session=session)
 
 
 def test_fetch_articles_deduplicates_ids_and_skips_drafts_or_missing_fields() -> None:
@@ -141,7 +165,7 @@ def test_fetch_articles_fetches_required_and_tracked_ids_directly() -> None:
         limit=5,
         per_page=5,
         required_article_ids=(360051014713,),
-        tracked_article_ids=(10, 999),  # 10 already in list, 999 must be fetched directly
+        tracked_article_ids=(10, 999),
         session=session,
     )
     assert [a.id for a in articles] == [10, 360051014713, 999]
@@ -182,7 +206,6 @@ def test_timeout_and_connection_error_retry_bounded(monkeypatch: pytest.MonkeyPa
     assert [a.id for a in articles] == [1]
     assert session.get.call_count == 3
 
-    # Exhausting all retries raises ScraperError
     session.get.reset_mock()
     session.get.side_effect = requests.Timeout("always timeout")
     with pytest.raises(ScraperError, match="after 3 attempts"):

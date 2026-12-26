@@ -13,7 +13,6 @@ from google.genai import types
 
 logger = logging.getLogger(__name__)
 
-# Verbatim system prompt required by the take-home test specification.
 OPTIBOT_SYSTEM_PROMPT = (
     "You are OptiBot, the customer-support bot for OptiSigns.com.\n\n"
     "• Tone: helpful, factual, concise.\n"
@@ -118,7 +117,6 @@ def _strip_unverified_citation_lines(text: str, verified_urls: set[str]) -> str:
     for line in text.replace("\r\n", "\n").split("\n"):
         if _ANY_ARTICLE_URL_LINE_RE.match(line):
             continue
-        # Remove any hallucinated OptiSigns support URLs not in retrieved docs.
         urls_in_line = _INLINE_OPTISIGNS_URL_RE.findall(line)
         if urls_in_line and any(u.rstrip(".,;:") not in verified_urls for u in urls_in_line):
             sanitized = line
@@ -130,7 +128,6 @@ def _strip_unverified_citation_lines(text: str, verified_urls: set[str]) -> str:
         else:
             cleaned_lines.append(line)
 
-    # Trim trailing blank lines cleanly.
     while cleaned_lines and not cleaned_lines[-1].strip():
         cleaned_lines.pop()
     while cleaned_lines and not cleaned_lines[0].strip():
@@ -165,11 +162,8 @@ def _extract_grounding(
         chunk_text = (getattr(rc, "text", None) or "").strip()
         preview = " ".join(chunk_text.split())[:180]
 
-        # Resolve Article URL strictly from verified local Markdown index first.
         resolved_url = url_index.get(title)
 
-        # Fallback: if the chunk itself contains an exact verified Article URL line
-        # belonging to a known document in the index, accept only if it's in url_index values.
         if resolved_url is None and chunk_text:
             known_urls = set(url_index.values())
             for match in _INLINE_OPTISIGNS_URL_RE.findall(chunk_text):
@@ -268,9 +262,6 @@ class OptiBotAssistant:
 
         grounding_chunks, verified_citations = _extract_grounding(response, self.url_index)
 
-        # Out-of-scope guard outside the verbatim system prompt:
-        # If File Search retrieved zero grounding chunks, do not pass through
-        # ungrounded general-knowledge answers.
         if not grounding_chunks:
             logger.info("No grounding chunks retrieved; returning out-of-scope fallback.")
             return AssistantAnswer(

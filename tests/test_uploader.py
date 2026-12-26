@@ -80,6 +80,12 @@ def _make_mock_client() -> MagicMock:
     return client
 
 
+def test_filename_cannot_override_different_article_id() -> None:
+    uploader = GeminiUploader(store_name="fileSearchStores/test-store", client=_make_mock_client())
+    other = _make_doc(display_name="12345-sample.md", article_id=999)
+    assert uploader.find_existing_documents(filename="12345-sample.md", article_id=12345, documents=[other]) == []
+
+
 def _write_md(
     tmp_path: Path,
     name: str = "12345-sample-article.md",
@@ -178,7 +184,6 @@ def test_reuses_existing_document_only_when_article_id_and_hash_match(tmp_path: 
 
 
 def test_same_size_different_hash_is_not_reused_and_replaces_safely(tmp_path: Path) -> None:
-    # Two strings of identical byte length but different SHA-256 hashes.
     md_file = _write_md(tmp_path, content="AAAA-same-length-content-1\n")
     old_doc_name = "fileSearchStores/test-store/documents/doc-old"
     new_doc_name = "fileSearchStores/test-store/documents/doc-new"
@@ -190,7 +195,7 @@ def test_same_size_different_hash_is_not_reused_and_replaces_safely(tmp_path: Pa
         state="STATE_ACTIVE",
         size_bytes=md_file.stat().st_size,
         article_id=12345,
-        content_hash="0" * 64,  # Different hash, identical size!
+        content_hash="0" * 64,
     )
     client.file_search_stores.documents.list.return_value = [old_doc]
     client.file_search_stores.upload_to_file_search_store.return_value = SimpleNamespace(
@@ -230,7 +235,6 @@ def test_remote_doc_without_content_hash_is_not_reused_even_with_same_size(tmp_p
     new_doc_name = "fileSearchStores/test-store/documents/doc-youtube-verified"
 
     client = _make_mock_client()
-    # Remote doc has matching display_name and identical size_bytes, but NO content_hash metadata.
     old_doc = _make_doc(
         name=old_doc_name,
         display_name=md_file.name,

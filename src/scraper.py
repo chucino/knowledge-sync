@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://support.optisigns.com/api/v2/help_center/en-us"
 DEFAULT_REQUIRED_ARTICLE_IDS: tuple[int, ...] = (360051014713,)
+DEFAULT_ARTICLE_LIMIT = 50
 TRANSIENT_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRY_AFTER_SECONDS = 60.0
 
@@ -231,7 +232,7 @@ def fetch_article_by_id(
 def fetch_articles(
     *,
     base_url: str = DEFAULT_BASE_URL,
-    limit: int = 45,
+    limit: int = DEFAULT_ARTICLE_LIMIT,
     per_page: int = 20,
     required_article_ids: Sequence[int] = DEFAULT_REQUIRED_ARTICLE_IDS,
     tracked_article_ids: Iterable[int] = (),
@@ -243,13 +244,13 @@ def fetch_articles(
 
     Discovery explicitly requests newest articles first (sort_by=created_at,
     sort_order=desc) up to `limit`, then fetches any missing `required_article_ids`
-    and `tracked_article_ids` individually. Limitation: if more than `limit` brand-new
-    articles are published between consecutive runs, newly published articles beyond
-    `limit` will not be discovered in a single pass.
+    and `tracked_article_ids` individually. When tracking an existing collection,
+    continue past the initial limit until a tracked article is encountered so a
+    burst of newly created articles is not truncated.
 
     Args:
         base_url: Base Zendesk Help Center API URL for the target locale.
-        limit: Target number of articles to collect via pagination.
+        limit: Initial discovery target before checking for a tracked article.
         per_page: Number of articles requested per page (1..100).
         required_article_ids: Article IDs guaranteed to be included if publicly accessible.
         tracked_article_ids: Previously synced Article IDs to re-fetch for incremental sync.
@@ -272,6 +273,9 @@ def fetch_articles(
 
     articles: list[Article] = []
     seen_ids: set[int] = set()
+    tracked_ids = set(tracked_article_ids)
+    found_tracked = False
+    visited_pages: set[str] = set()
     next_url: str | None = f"{base_url.rstrip('/')}/articles.json"
     params: dict[str, Any] | None = {
         "per_page": per_page,
@@ -282,7 +286,10 @@ def fetch_articles(
     pages_fetched = 0
 
     try:
-        while next_url and len(articles) < limit:
+        while next_url and (len(articles) < limit or (tracked_ids and not found_tracked)):
+            if next_url in visited_pages:
+                raise ScraperError("Zendesk pagination returned a repeated page URL.")
+            visited_pages.add(next_url)
             pages_fetched += 1
             logger.info("Fetching articles page %d: %s", pages_fetched, next_url)
             payload = _request_json(
@@ -312,14 +319,14 @@ def fetch_articles(
                     continue
                 seen_ids.add(article.id)
                 articles.append(article)
-                if len(articles) >= limit:
+                found_tracked = found_tracked or article.id in tracked_ids
+                if len(articles) >= limit and (not tracked_ids or found_tracked):
                     break
 
             next_page = payload.get("next_page")
             next_url = next_page if isinstance(next_page, str) and next_page.strip() else None
 
-        # Ensure required and previously tracked articles are always included.
-        pinned_ids = list(dict.fromkeys([*required_article_ids, *tracked_article_ids]))
+        pinned_ids = list(dict.fromkeys([*required_article_ids, *sorted(tracked_ids)]))
         for pinned_id in pinned_ids:
             if pinned_id in seen_ids:
                 continue
